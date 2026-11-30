@@ -20,7 +20,7 @@ fi
 echo "🚀 Starting L3 Voice Ledger [profile: $PROFILE]"
 
 if [ "$PROFILE" = "dev" ]; then
-  cd "$ROOT_DIR"
+  cd "$ROOT_DIR/L3"
   if [ ! -d node_modules ]; then
     echo "📦 Installing L3 dependencies..."
     npm install
@@ -36,7 +36,7 @@ elif [ "$PROFILE" = "pro" ]; then
   echo "   L3 (PWA)  → http://localhost:${L3_PORT:-3000}"
 else
   # lite: just L3
-  cd "$ROOT_DIR"
+  cd "$ROOT_DIR/L3"
   if [ ! -d node_modules ]; then
     echo "📦 Installing L3 dependencies..."
     npm install

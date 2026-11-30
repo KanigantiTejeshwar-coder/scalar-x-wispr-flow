@@ -22,7 +22,7 @@ Write-Host "🚀 Starting L3 Voice Ledger [profile: $Profile]" -ForegroundColor 
 
 switch ($Profile) {
     "dev" {
-        Set-Location $Root
+        Set-Location "$Root\L3"
         if (-not (Test-Path "node_modules")) {
             Write-Host "📦 Installing L3 dependencies..." -ForegroundColor Yellow
             npm install
@@ -41,7 +41,7 @@ switch ($Profile) {
     }
     default {
         # lite: just L3 dev
-        Set-Location $Root
+        Set-Location "$Root\L3"
         if (-not (Test-Path "node_modules")) {
             Write-Host "📦 Installing L3 dependencies..." -ForegroundColor Yellow
             npm install

@@ -139,6 +139,7 @@ python scripts/benchmark_accuracy.py
 ### L3 Frontend Build & Unit Tests
 
 ```bash
+cd L3
 npm install
 npm test
 npm run build
@@ -161,11 +162,8 @@ docker compose --profile pro up      # full stack
 ```text
 ├── L1/                STT service (FastAPI + faster-whisper)
 ├── L2/                Voice Khata Brain service (FastAPI + NLU + SQLite)
-├── src/               L3 PWA frontend (Vite + React)
-├── public/            PWA icons, manifest, service worker
+├── L3/                PWA frontend (Vite + React + nginx container)
 ├── docker-compose.yml
-├── Dockerfile         L3 nginx container build
-├── nginx.conf         L3 reverse proxy (/api/l1, /api/l2)
 ├── .env.example
 ├── start.sh           (Linux/macOS)
 └── start.ps1          (Windows)

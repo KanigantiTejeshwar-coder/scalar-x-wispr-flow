@@ -33,7 +33,7 @@ services:
   l2:
     <<: *common
     build:
-      context: ./L2/app
+      context: ./L2
       dockerfile: Dockerfile
     image: l3-l2-llm:latest
     container_name: l3-l2
@@ -67,7 +67,7 @@ services:
   l3:
     <<: *common
     build:
-      context: .
+      context: ./L3
       dockerfile: Dockerfile
     image: l3-pwa:latest
     container_name: l3-pwa

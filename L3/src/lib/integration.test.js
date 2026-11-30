@@ -18,18 +18,17 @@ describe('L3 configuration & integration checks', () => {
     expect(detectVoiceActivity(speech, 0.015)).toBe(true);
   });
 
-  it('docker-compose and startup scripts point to existing service directories', () => {
-    const root = path.resolve(import.meta.dirname, '../..');
+  it('docker-compose and startup scripts point to separated L1, L2, and L3 directories', () => {
+    const root = path.resolve(import.meta.dirname, '../../..');
     const compose = fs.readFileSync(path.join(root, 'docker-compose.yml'), 'utf8');
     const startPs1 = fs.readFileSync(path.join(root, 'start.ps1'), 'utf8');
     const startSh = fs.readFileSync(path.join(root, 'start.sh'), 'utf8');
 
-    expect(compose).not.toContain('context: ./L3');
     expect(compose).toContain('context: ./L1');
-    expect(compose).toContain('context: ./L2/app');
-    expect(compose).toContain('context: .');
+    expect(compose).toContain('context: ./L2');
+    expect(compose).toContain('context: ./L3');
 
-    expect(startPs1).not.toContain('$Root\\L3');
-    expect(startSh).not.toContain('$ROOT_DIR/L3');
+    expect(startPs1).toContain('$Root\\L3');
+    expect(startSh).toContain('$ROOT_DIR/L3');
   });
 });

@@ -1,0 +1,6 @@
+node_modules
+node_modules.7z
+dist
+.git
+.tmp
+*.log

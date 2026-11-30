@@ -11,14 +11,15 @@ It is designed to run **out of the box in Lite mode with zero API keys** on CPU-
 ```text
 .
 ├── .env.example                  # Environment variable template (Lite default, optional Pro LLM)
+├── Dockerfile                    # Python 3.11-slim CPU image exposing :8002
+├── main.py                       # Compatibility entrypoint re-exporting app.main:app
+├── requirements.txt              # fastapi, uvicorn[standard], pydantic, python-dotenv
 ├── app/
-│   ├── Dockerfile                # Python 3.11-slim CPU image exposing :8002
-│   ├── requirements.txt          # fastapi, uvicorn[standard], pydantic, python-dotenv
 │   ├── __init__.py
-│   ├── main.py                   # Root FastAPI app ("L2 Service") mounting brain router
+│   ├── main.py                   # Root FastAPI app ("L2 Service") mounting brain router + CORS
 │   └── brain/
 │       ├── __init__.py           # Exports brain FastAPI app
-│       ├── brain.py              # API routes (/health, /converse, /ledger, /summary) & Pydantic models
+│       ├── brain.py              # API routes (/health, /converse, /ledger, /summary, /process)
 │       ├── config.py             # Runtime Settings loader from environment / .env
 │       ├── dialogue.py           # Turn-by-turn dialogue manager & confirmation state flow
 │       ├── ledger.py             # SQLite persistence (customers, ledger, pending_actions, session_state)
@@ -144,13 +145,13 @@ Copy `.env.example` to `.env` if you want to customize settings (optional — Li
 
 ### Local Python
 ```bash
-pip install -r app/requirements.txt
+pip install -r requirements.txt
 uvicorn app.main:app --host 0.0.0.0 --port 8002
 ```
 
 ### Docker (Lite CPU default, no keys needed)
 ```bash
-docker build -t l2-brain ./app
+docker build -t l2-brain .
 docker run --rm -p 8002:8002 l2-brain
 ```
 
