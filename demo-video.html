@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>L3 Voice Ledger — Demo Recording</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: #0a0a14; font-family: 'Segoe UI', system-ui, sans-serif; overflow: hidden; width: 100vw; height: 100vh; }
+
+/* ─── Scenes ─── */
+.scene { display: none; position: absolute; inset: 0; }
+.scene.active { display: flex; }
+
+/* ─── Title Scene ─── */
+.title-scene {
+  flex-direction: column; justify-content: center; align-items: center;
+  background: radial-gradient(ellipse at 50% 40%, #1a1a3e 0%, #0a0a14 70%);
+}
+.title-scene h1 { font-size: 64px; font-weight: 800; letter-spacing: -2px; opacity: 0; animation: fadeUp 0.8s 0.3s forwards; }
+.title-scene h1 span { color: #6366f1; }
+.title-scene .sub { font-size: 22px; color: rgba(255,255,255,0.5); margin-top: 12px; opacity: 0; animation: fadeUp 0.8s 0.6s forwards; }
+.title-scene .tags { display: flex; gap: 12px; margin-top: 32px; opacity: 0; animation: fadeUp 0.8s 0.9s forwards; }
+.title-scene .tag { background: rgba(99,102,241,0.15); border: 1px solid rgba(99,102,241,0.3); padding: 6px 16px; border-radius: 50px; font-size: 14px; color: #a5b4fc; }
+
+/* ─── Architecture Scene ─── */
+.arch-scene { flex-direction: column; justify-content: center; align-items: center; background: #0f0f1a; }
+.arch-scene h2 { font-size: 36px; font-weight: 700; margin-bottom: 40px; color: #fff; opacity: 0; animation: fadeUp 0.6s 0.2s forwards; }
+.arch-boxes { display: flex; gap: 24px; align-items: stretch; opacity: 0; animation: fadeUp 0.6s 0.5s forwards; }
+.arch-box { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; padding: 28px; width: 260px; text-align: center; }
+.arch-box .icon { font-size: 40px; margin-bottom: 10px; }
+.arch-box h3 { font-size: 20px; color: #6366f1; margin-bottom: 4px; }
+.arch-box .port { font-size: 13px; color: #22c55e; font-family: monospace; margin-bottom: 10px; }
+.arch-box p { font-size: 13px; color: rgba(255,255,255,0.5); line-height: 1.5; }
+.arch-arrow { font-size: 28px; color: rgba(255,255,255,0.2); display: flex; align-items: center; }
+
+/* ─── App Scene (simulated browser) ─── */
+.app-scene { flex-direction: column; background: #0f0f1a; }
+.browser-bar {
+  height: 36px; background: #1e1e2e; display: flex; align-items: center; padding: 0 12px; gap: 8px;
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+}
+.browser-dot { width: 10px; height: 10px; border-radius: 50%; }
+.browser-dot.r { background: #ff5f57; }
+.browser-dot.y { background: #ffbd2e; }
+.browser-dot.g { background: #28c840; }
+.browser-url {
+  background: rgba(255,255,255,0.06); border-radius: 6px; padding: 4px 14px; font-size: 12px;
+  color: rgba(255,255,255,0.5); margin-left: 12px; font-family: monospace;
+}
+
+.app-body {
+  flex: 1; display: flex; flex-direction: column; align-items: center;
+  padding: 20px; max-width: 500px; margin: 0 auto; width: 100%;
+  position: relative;
+}
+.app-header { width: 100%; display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.app-title span:first-child { font-size: 20px; font-weight: 700; color: #fff; }
+.app-title span:last-child { font-size: 12px; color: #666; margin-left: 6px; }
+.lang-btn { background: #6366f1; color: #fff; border: none; border-radius: 6px; padding: 4px 10px; font-size: 12px; font-weight: 600; }
+.quality-bar { background: rgba(255,255,255,0.06); border-radius: 50px; padding: 6px 16px; font-size: 12px; color: rgba(255,255,255,0.4); text-align: center; margin-bottom: 16px; }
+.quality-bar .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #22c55e; margin-right: 6px; vertical-align: middle; }
+
+/* Mic button */
+.mic-area { display: flex; flex-direction: column; align-items: center; margin: 16px 0; }
+.mic-btn {
+  width: 100px; height: 100px; border-radius: 50%; border: none; cursor: pointer;
+  background: radial-gradient(circle at 40% 35%, #818cf8, #4f46e5);
+  box-shadow: 0 0 0 0 rgba(99,102,241,0.4);
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.3s;
+}
+.mic-btn.listening {
+  animation: pulse 1.5s infinite;
+  box-shadow: 0 0 0 16px rgba(99,102,241,0.15);
+}
+.mic-btn svg { width: 36px; height: 36px; fill: #fff; }
+.mic-label { margin-top: 10px; font-size: 14px; color: rgba(255,255,255,0.5); }
+
+@keyframes pulse {
+  0% { box-shadow: 0 0 0 0 rgba(99,102,241,0.4); }
+  70% { box-shadow: 0 0 0 20px rgba(99,102,241,0); }
+  100% { box-shadow: 0 0 0 0 rgba(99,102,241,0); }
+}
+
+/* Chat bubbles */
+.chat-area { width: 100%; display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.bubble {
+  width: 100%; border-radius: 12px; padding: 12px 16px; font-size: 14px; line-height: 1.5;
+  opacity: 0; transform: translateY(10px); transition: all 0.4s;
+}
+.bubble.show { opacity: 1; transform: translateY(0); }
+.bubble.user { background: rgba(255,255,255,0.08); color: #fff; }
+.bubble.bot { background: rgba(99,102,241,0.1); border: 1px solid rgba(99,102,241,0.2); color: #e0e7ff; }
+.bubble .label { font-size: 11px; color: #6366f1; margin-bottom: 4px; }
+.bubble.confirm { background: rgba(99,102,241,0.08); border: 1px solid rgba(99,102,241,0.15); }
+.bubble.confirm .confirm-btn {
+  display: inline-block; margin-top: 8px; background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; padding: 6px 24px;
+  color: #fff; font-size: 13px; width: 100%; text-align: center;
+}
+
+/* Input bar */
+.input-bar {
+  width: 100%; display: flex; gap: 8px; margin-top: 8px;
+}
+.input-bar input {
+  flex: 1; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 8px; padding: 10px 14px; color: #fff; font-size: 14px; outline: none;
+}
+.input-bar button {
+  background: #6366f1; color: #fff; border: none; border-radius: 8px; padding: 10px 20px;
+  font-size: 14px; font-weight: 600; cursor: pointer;
+}
+
+/* Ledger */
+.ledger-bar {
+  width: 100%; margin-top: 12px; background: rgba(255,255,255,0.04);
+  border-radius: 10px; overflow: hidden;
+}
+.ledger-header {
+  display: flex; align-items: center; gap: 8px; padding: 10px 14px;
+  font-size: 14px; color: rgba(255,255,255,0.7); cursor: pointer;
+}
+.ledger-header .badge { background: #ca8a04; color: #000; border-radius: 4px; padding: 1px 6px; font-size: 11px; font-weight: 700; }
+.ledger-content { padding: 0 14px 12px; display: none; }
+.ledger-content.open { display: block; }
+.balance-tags { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.balance-tag { background: rgba(99,102,241,0.12); border-radius: 6px; padding: 3px 10px; font-size: 12px; color: #a5b4fc; }
+.ledger-entry { font-size: 12px; color: rgba(255,255,255,0.4); padding: 4px 0; border-top: 1px solid rgba(255,255,255,0.04); display: flex; justify-content: space-between; }
+.ledger-entry .amount.credit { color: #f87171; }
+.ledger-entry .amount.payment { color: #4ade80; }
+
+/* ─── Closing Scene ─── */
+.closing-scene {
+  flex-direction: column; justify-content: center; align-items: center;
+  background: radial-gradient(ellipse at 50% 40%, #1a1a3e 0%, #0a0a14 70%);
+}
+.closing-scene h2 { font-size: 52px; font-weight: 800; opacity: 0; animation: fadeUp 0.8s 0.3s forwards; }
+.closing-scene h2 span { color: #6366f1; }
+.closing-scene .tagline { font-size: 20px; color: rgba(255,255,255,0.4); margin-top: 16px; opacity: 0; animation: fadeUp 0.8s 0.6s forwards; }
+.closing-scene .features { display: flex; gap: 16px; margin-top: 28px; opacity: 0; animation: fadeUp 0.8s 0.9s forwards; }
+.closing-scene .feat { background: rgba(99,102,241,0.12); border: 1px solid rgba(99,102,241,0.25); padding: 8px 20px; border-radius: 50px; font-size: 14px; color: #a5b4fc; }
+
+/* ─── Typing cursor ─── */
+.typing-cursor { display: inline-block; width: 2px; height: 16px; background: #6366f1; animation: blink 0.6s infinite; vertical-align: text-bottom; margin-left: 2px; }
+@keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0; } }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+/* Progress bar & caption */
+.progress { position: fixed; bottom: 0; left: 0; height: 3px; background: #6366f1; transition: width 0.5s linear; z-index: 999; }
+.timer { position: fixed; bottom: 10px; right: 16px; font-size: 12px; color: rgba(255,255,255,0.35); font-family: monospace; z-index: 999; }
+.caption {
+  position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+  background: rgba(15, 15, 26, 0.9); border: 1px solid rgba(99, 102, 241, 0.35);
+  color: #e0e7ff; padding: 10px 20px; border-radius: 999px; font-size: 13px;
+  max-width: 80vw; text-align: center; z-index: 998; opacity: 0; transition: opacity 0.3s;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+}
+.caption.show { opacity: 1; }
+.replay-btn {
+  margin-top: 28px; background: #6366f1; color: #fff; border: none; border-radius: 999px;
+  padding: 10px 26px; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+</style>
+</head>
+<body>
+
+<!-- Progress & Caption -->
+<div class="progress" id="progress"></div>
+<div class="caption" id="caption"></div>
+<div class="timer" id="timer">0:00 / 3:00</div>
+
+<!-- Scene 1: Title -->
+<div class="scene title-scene active" id="scene-title">
+  <h1>L3 <span>Voice Ledger</span></h1>
+  <div class="sub">Voice-first expense tracker for Indian shopkeepers</div>
+  <div class="tags">
+    <span class="tag">🎙️ Hindi / English / Hinglish</span>
+    <span class="tag">🧠 On-device GPU AI</span>
+    <span class="tag">📶 Works Offline</span>
+    <span class="tag">🔒 Zero API Keys</span>
+  </div>
+</div>
+
+<!-- Scene 2: Architecture -->
+<div class="scene arch-scene" id="scene-arch">
+  <h2>Three-Layer Architecture</h2>
+  <div class="arch-boxes">
+    <div class="arch-box">
+      <div class="icon">🎙️</div>
+      <h3>L1 — Speech</h3>
+      <div class="port">:8001</div>
+      <p>faster-whisper large-v3<br>CUDA · RTX 5050<br>edge-tts replies</p>
+    </div>
+    <div class="arch-arrow">→</div>
+    <div class="arch-box">
+      <div class="icon">🧠</div>
+      <h3>L2 — Brain</h3>
+      <div class="port">:8002</div>
+      <p>Hinglish NLU parser<br>Customer matching<br>SQLite ledger</p>
+    </div>
+    <div class="arch-arrow">→</div>
+    <div class="arch-box">
+      <div class="icon">📱</div>
+      <h3>L3 — PWA</h3>
+      <div class="port">:3000</div>
+      <p>React + Vite<br>Client VAD · 16kHz<br>Offline queue</p>
+    </div>
+  </div>
+</div>
+
+<!-- Scene 3: App Demo -->
+<div class="scene app-scene" id="scene-app">
+  <div class="browser-bar">
+    <div class="browser-dot r"></div>
+    <div class="browser-dot y"></div>
+    <div class="browser-dot g"></div>
+    <div class="browser-url">🔒 localhost:3000</div>
+  </div>
+  <div class="app-body">
+    <div class="app-header">
+      <div class="app-title"><span>L3</span><span>Voice Ledger</span></div>
+      <div class="lang-btn" id="langBtn">EN</div>
+    </div>
+    <div class="quality-bar"><span class="dot"></span>Full quality mode · Audio enabled</div>
+
+    <div class="mic-area">
+      <button class="mic-btn" id="micBtn">
+        <svg viewBox="0 0 24 24"><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm-1 1.93c-3.94-.49-7-3.85-7-7.93h2c0 3.31 2.69 6 6 6s6-2.69 6-6h2c0 4.08-3.06 7.44-7 7.93V20h4v2H8v-2h4v-4.07z"/></svg>
+      </button>
+      <div class="mic-label" id="micLabel">Tap to speak</div>
+    </div>
+
+    <div class="chat-area" id="chatArea"></div>
+
+    <div class="input-bar" id="inputBar">
+      <input type="text" id="textInput" placeholder="Or type here..." readonly>
+      <button id="sendBtn">Send</button>
+    </div>
+
+    <div class="ledger-bar" id="ledgerBar">
+      <div class="ledger-header" id="ledgerHeader">
+        <span class="badge" id="ledgerBadge">📒</span>
+        <span>Ledger (<span id="ledgerCount">0</span>)</span>
+      </div>
+      <div class="ledger-content" id="ledgerContent"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Scene 4: Closing -->
+<div class="scene closing-scene" id="scene-closing">
+  <h2>L3 <span>Voice Ledger</span></h2>
+  <div class="tagline">Zero API keys · Local GPU · Works offline · Built for real shopkeepers</div>
+  <div class="features">
+    <span class="feat">🎙️ Speak in any language</span>
+    <span class="feat">🧠 Understands Hinglish</span>
+    <span class="feat">📲 Install on any phone</span>
+  </div>
+  <button class="replay-btn" onclick="location.reload()">↻ Replay Demo</button>
+</div>
+
+<script>
+const TOTAL_DURATION = 180; // 3 minutes in seconds
+let startTime = null;
+let ledgerEntries = [];
+let balances = {};
+
+function updateTimer() {
+  if (!startTime) startTime = Date.now();
+  const elapsed = (Date.now() - startTime) / 1000;
+  const pct = Math.min(100, (elapsed / TOTAL_DURATION) * 100);
+  document.getElementById('progress').style.width = pct + '%';
+  const m = Math.floor(elapsed / 60);
+  const s = Math.floor(elapsed % 60);
+  document.getElementById('timer').textContent = `${m}:${s.toString().padStart(2,'0')} / 3:00`;
+  if (elapsed < TOTAL_DURATION) requestAnimationFrame(updateTimer);
+}
+
+function switchScene(id) {
+  document.querySelectorAll('.scene').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function setMicState(state, label) {
+  const btn = document.getElementById('micBtn');
+  const lbl = document.getElementById('micLabel');
+  if (state === 'listening') { btn.classList.add('listening'); }
+  else { btn.classList.remove('listening'); }
+  lbl.textContent = label;
+}
+
+function addBubble(type, text, extra) {
+  const area = document.getElementById('chatArea');
+  const div = document.createElement('div');
+  div.className = 'bubble ' + type;
+  if (type === 'user') {
+    div.textContent = text;
+  } else if (type === 'bot') {
+    div.innerHTML = '<div class="label">L3 says</div>' + text;
+  } else if (type === 'confirm') {
+    div.innerHTML = '<div class="label">L3 says</div>' + text +
+      '<div class="confirm-btn">' + (extra || 'Confirm') + '</div>';
+  }
+  area.appendChild(div);
+  requestAnimationFrame(() => div.classList.add('show'));
+  area.scrollTop = area.scrollHeight;
+  return div;
+}
+
+function setCaption(text) {
+  const el = document.getElementById('caption');
+  if (!text) { el.classList.remove('show'); return; }
+  el.textContent = text;
+  el.classList.add('show');
+}
+
+function clearChat() {
+  document.getElementById('chatArea').innerHTML = '';
+}
+
+function updateLedger(name, amount, type) {
+  if (type === 'credit') {
+    balances[name] = (balances[name] || 0) + amount;
+  } else {
+    balances[name] = (balances[name] || 0) - amount;
+  }
+  ledgerEntries.unshift({ name, amount, type, time: new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) });
+
+  document.getElementById('ledgerCount').textContent = ledgerEntries.length;
+
+  const content = document.getElementById('ledgerContent');
+  let html = '<div class="balance-tags">';
+  for (const [n, b] of Object.entries(balances)) {
+    if (b > 0) html += `<span class="balance-tag">${n}: ₹${b}</span>`;
+  }
+  html += '</div>';
+  for (const e of ledgerEntries.slice(0, 5)) {
+    const cls = e.type === 'credit' ? 'credit' : 'payment';
+    const sign = e.type === 'credit' ? '+' : '-';
+    const label = e.type === 'credit' ? 'Udhaar' : 'Payment';
+    html += `<div class="ledger-entry"><span>${e.time} · ${label} · ${e.name}</span><span class="amount ${cls}">${sign}₹${e.amount}</span></div>`;
+  }
+  content.innerHTML = html;
+}
+
+function openLedger() {
+  document.getElementById('ledgerContent').classList.add('open');
+}
+
+async function typeInInput(text) {
+  const input = document.getElementById('textInput');
+  input.value = '';
+  for (let i = 0; i < text.length; i++) {
+    input.value = text.slice(0, i + 1);
+    await sleep(50 + Math.random() * 40);
+  }
+}
+
+async function simulateVoice(spokenText, duration) {
+  setMicState('listening', '🎙️ Listening…');
+  await sleep(duration);
+  setMicState('idle', '✍️ Transcribing…');
+  await sleep(1200);
+  addBubble('user', spokenText);
+  setMicState('idle', '🧠 Thinking…');
+  await sleep(1000);
+}
+
+// ─── MAIN DEMO SEQUENCE ───
+async function runDemo() {
+  startTime = Date.now();
+  updateTimer();
+
+  // ── Scene 1: Title (0:00 – 0:12) ──
+  setCaption('L3 Voice Ledger — Voice-first khata for Indian shopkeepers');
+  await sleep(12000);
+
+  // ── Scene 2: Architecture (0:12 – 0:25) ──
+  switchScene('scene-arch');
+  setCaption('L1 (Whisper GPU + edge-TTS) → L2 (Hinglish NLU + SQLite) → L3 (React PWA)');
+  await sleep(13000);
+
+  // ── Scene 3: App Demo (0:25 – 2:45) ──
+  switchScene('scene-app');
+  setCaption('1. Client-side VAD captures 16kHz mono WAV and sends it to L1');
+  await sleep(1500);
+
+  // --- Demo 1: Credit in Hinglish (0:27 – 0:55) ---
+  await simulateVoice('Ramesh ko 500 rupay udhaar diya', 3000);
+  setCaption('2. L2 NLU extracts party="Ramesh", amount=500, intent=credit_given & asks confirmation');
+  const c1 = addBubble('confirm', 'Ramesh ke 500 rupay udhaar likhun?<br>Haan ya nahi boliye.', 'Confirm · Cancel');
+  await sleep(2500);
+  // User confirms
+  setMicState('listening', '🎙️ Listening…');
+  await sleep(1500);
+  setMicState('idle', 'Tap to speak');
+  addBubble('user', 'Haan');
+  await sleep(800);
+  setCaption('3. Confirmed! L2 writes to SQLite & L1 edge-TTS speaks the reply');
+  addBubble('bot', 'Ramesh ke 500 udhaar likh diye, kul 500 baki.');
+  updateLedger('Ramesh', 500, 'credit');
+  setMicState('idle', '🔊 Speaking…');
+  await sleep(2500);
+  setMicState('idle', 'Tap to speak');
+  await sleep(2000);
+  clearChat();
+
+  // --- Demo 2: Another credit (0:55 – 1:20) ---
+  setCaption('4. Adding another customer credit entry in Hinglish');
+  await simulateVoice('Nikhil ko 1000 udhaar diya', 2500);
+  addBubble('confirm', 'Nikhil ke 1000 rupay udhaar likhun?<br>Haan ya nahi boliye.', 'Confirm · Cancel');
+  await sleep(2000);
+  setMicState('listening', '🎙️ Listening…');
+  await sleep(1500);
+  setMicState('idle', 'Tap to speak');
+  addBubble('user', 'Haan');
+  await sleep(800);
+  addBubble('bot', 'Nikhil ke 1000 udhaar likh diye, kul 1000 baki.');
+  updateLedger('Nikhil', 1000, 'credit');
+  setMicState('idle', '🔊 Speaking…');
+  await sleep(2500);
+  setMicState('idle', 'Tap to speak');
+  await sleep(1500);
+  clearChat();
+
+  // --- Demo 3: Payment received (1:20 – 1:50) ---
+  setCaption('5. Switching to English — L2 detects payment_received & updates balance');
+  document.getElementById('langBtn').textContent = 'EN';
+  await simulateVoice('Ramesh paid 200 rupees', 2500);
+  addBubble('confirm', 'Record 200 payment from Ramesh?<br>Say yes or no.', 'Confirm · Cancel');
+  await sleep(2500);
+  setMicState('listening', '🎙️ Listening…');
+  await sleep(1200);
+  setMicState('idle', 'Tap to speak');
+  addBubble('user', 'Yes');
+  await sleep(800);
+  addBubble('bot', 'Recorded 200 payment from Ramesh; balance is 300.');
+  updateLedger('Ramesh', 200, 'payment');
+  setMicState('idle', '🔊 Speaking…');
+  await sleep(2500);
+  setMicState('idle', 'Tap to speak');
+  await sleep(1500);
+  clearChat();
+
+  // --- Demo 4: Balance query (1:50 – 2:10) ---
+  setCaption('6. Natural-language balance query across SQLite ledger');
+  await simulateVoice('Ramesh ka hisaab batao', 2500);
+  addBubble('bot', 'Ramesh ka baki: ₹300');
+  setMicState('idle', '🔊 Speaking…');
+  await sleep(3000);
+  setMicState('idle', 'Tap to speak');
+  await sleep(1500);
+  clearChat();
+
+  // --- Demo 5: Typed input + TTS (2:10 – 2:30) ---
+  setCaption('7. Typed fallback works seamlessly when mic is unavailable');
+  await typeInInput('Srideep ko 300 udhaar');
+  await sleep(600);
+  // "Click" send
+  addBubble('user', 'Srideep ko 300 udhaar');
+  document.getElementById('textInput').value = '';
+  setMicState('idle', '🧠 Thinking…');
+  await sleep(1200);
+  addBubble('confirm', 'Srideep ke 300 rupay udhaar likhun?<br>Haan ya nahi boliye.', 'Confirm · Cancel');
+  await sleep(2000);
+  addBubble('user', 'Haan');
+  await sleep(800);
+  addBubble('bot', 'Srideep ke 300 udhaar likh diye, kul 300 baki.');
+  updateLedger('Srideep', 300, 'credit');
+  setMicState('idle', '🔊 Speaking…');
+  await sleep(2500);
+  setMicState('idle', 'Tap to speak');
+  await sleep(1000);
+
+  // --- Demo 6: Show Ledger (2:30 – 2:45) ---
+  setCaption('8. Live ledger with per-customer balances & offline IndexedDB sync');
+  openLedger();
+  await sleep(6000);
+
+  // ── Scene 4: Closing (2:45 – 3:00) ──
+  setCaption('');
+  switchScene('scene-closing');
+  await sleep(15000);
+}
+
+runDemo();
+</script>
+</body>
+</html>
+

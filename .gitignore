@@ -1,6 +1,50 @@
-**/node_modules/
-**/.tmp/
-**/__pycache__/
-**/*.pyc
+# Python / Virtual Environments
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node / Frontend / Vite
+node_modules/
+dist/
+build/
+.vite/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Environment & Secrets (keep .env.example)
+.env
+.env.local
+.env.*.local
+
+# Databases, Models & Runtime Caches
 *.db
-L2/*.db
+*.sqlite
+*.sqlite3
+cache/
+models/
+
+# Archives, Media, Shortcuts & Ad-hoc Test Artifacts
+*.7z
+*.zip
+*.lnk
+*.mp3
+*.wav
+body.json
+test*.json
+
+# Temp, Logs & OS/IDE
+.tmp/
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+

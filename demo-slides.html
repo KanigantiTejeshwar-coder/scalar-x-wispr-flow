@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>L3 Voice Ledger — Demo</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: #0f0f1a; color: #fff; overflow: hidden; }
+  .slide { display: none; width: 100vw; height: 100vh; flex-direction: column; justify-content: center; align-items: center; padding: 60px; }
+  .slide.active { display: flex; }
+
+  /* Navigation */
+  .nav { position: fixed; bottom: 30px; right: 40px; z-index: 100; display: flex; gap: 12px; }
+  .nav button { background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: #fff; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-size: 14px; transition: all 0.2s; }
+  .nav button:hover { background: rgba(99,102,241,0.4); }
+  .slide-counter { position: fixed; bottom: 35px; left: 40px; font-size: 14px; color: rgba(255,255,255,0.4); }
+
+  /* Slide 1: Title */
+  .title-slide h1 { font-size: 72px; font-weight: 800; letter-spacing: -2px; margin-bottom: 16px; }
+  .title-slide h1 span { color: #6366f1; }
+  .title-slide .subtitle { font-size: 28px; color: rgba(255,255,255,0.6); margin-bottom: 40px; }
+  .title-slide .tags { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
+  .title-slide .tag { background: rgba(99,102,241,0.15); border: 1px solid rgba(99,102,241,0.3); padding: 8px 20px; border-radius: 50px; font-size: 16px; color: #a5b4fc; }
+
+  /* Slide 2: Architecture */
+  .arch-slide h2 { font-size: 42px; font-weight: 700; margin-bottom: 50px; }
+  .arch-diagram { display: flex; gap: 40px; align-items: stretch; }
+  .arch-box { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 16px; padding: 32px; width: 300px; text-align: center; transition: all 0.3s; }
+  .arch-box:hover { border-color: #6366f1; transform: translateY(-4px); }
+  .arch-box .icon { font-size: 48px; margin-bottom: 16px; }
+  .arch-box h3 { font-size: 24px; margin-bottom: 8px; color: #6366f1; }
+  .arch-box .port { font-size: 14px; color: #22c55e; font-family: monospace; margin-bottom: 12px; }
+  .arch-box p { font-size: 15px; color: rgba(255,255,255,0.6); line-height: 1.5; }
+  .arch-arrow { display: flex; align-items: center; font-size: 32px; color: rgba(255,255,255,0.3); }
+
+  /* Slide 3: Features */
+  .features-slide h2 { font-size: 42px; font-weight: 700; margin-bottom: 50px; }
+  .features-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; max-width: 900px; }
+  .feature { background: rgba(255,255,255,0.05); border-radius: 12px; padding: 24px; text-align: center; }
+  .feature .emoji { font-size: 36px; margin-bottom: 10px; }
+  .feature h4 { font-size: 18px; margin-bottom: 6px; }
+  .feature p { font-size: 13px; color: rgba(255,255,255,0.5); }
+
+  /* Slide 4: Tech */
+  .tech-slide h2 { font-size: 42px; font-weight: 700; margin-bottom: 50px; }
+  .tech-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; max-width: 800px; }
+  .tech-item { display: flex; align-items: center; gap: 16px; background: rgba(255,255,255,0.05); border-radius: 12px; padding: 16px 24px; }
+  .tech-item .label { font-size: 14px; color: rgba(255,255,255,0.5); min-width: 120px; }
+  .tech-item .value { font-size: 16px; font-weight: 600; color: #a5b4fc; }
+
+  /* Slide 5: Closing */
+  .closing-slide h2 { font-size: 56px; font-weight: 800; margin-bottom: 20px; }
+  .closing-slide h2 span { color: #6366f1; }
+  .closing-slide .tagline { font-size: 24px; color: rgba(255,255,255,0.5); margin-bottom: 40px; }
+  .closing-slide .cta { display: flex; gap: 20px; }
+  .closing-slide .cta-item { background: rgba(99,102,241,0.15); border: 1px solid rgba(99,102,241,0.3); padding: 12px 28px; border-radius: 50px; font-size: 16px; color: #a5b4fc; }
+</style>
+</head>
+<body>
+
+<!-- Slide 1: Title -->
+<div class="slide title-slide active" id="slide-1">
+  <h1>L3 <span>Voice Ledger</span></h1>
+  <div class="subtitle">Voice-first expense tracker for Indian shopkeepers</div>
+  <div class="tags">
+    <span class="tag">🎙️ Hindi / English / Hinglish</span>
+    <span class="tag">🧠 On-device AI (RTX 5050)</span>
+    <span class="tag">📶 Works Offline</span>
+    <span class="tag">🔒 Zero API Keys</span>
+    <span class="tag">📲 Installable PWA</span>
+  </div>
+</div>
+
+<!-- Slide 2: Architecture -->
+<div class="slide arch-slide" id="slide-2">
+  <h2>Three-Layer Architecture</h2>
+  <div class="arch-diagram">
+    <div class="arch-box">
+      <div class="icon">🎙️</div>
+      <h3>L1 — Speech</h3>
+      <div class="port">:8001</div>
+      <p><strong>STT:</strong> faster-whisper large-v3<br>on CUDA (RTX 5050, 8GB VRAM)<br><br><strong>TTS:</strong> edge-tts<br>(free, no API key)</p>
+    </div>
+    <div class="arch-arrow">→</div>
+    <div class="arch-box">
+      <div class="icon">🧠</div>
+      <h3>L2 — Brain</h3>
+      <div class="port">:8002</div>
+      <p><strong>NLU:</strong> Rule-based Hinglish parser<br>Customer matching, amounts,<br>intents (credit/payment/query)<br><br><strong>DB:</strong> SQLite ledger</p>
+    </div>
+    <div class="arch-arrow">→</div>
+    <div class="arch-box">
+      <div class="icon">📱</div>
+      <h3>L3 — PWA</h3>
+      <div class="port">:3000</div>
+      <p><strong>UI:</strong> React + Vite<br>Client-side VAD<br>16kHz WAV capture<br><br><strong>Offline:</strong> IndexedDB queue<br>Service Worker cache</p>
+    </div>
+  </div>
+</div>
+
+<!-- Slide 3: Key Features -->
+<div class="slide features-slide" id="slide-3">
+  <h2>Key Features</h2>
+  <div class="features-grid">
+    <div class="feature">
+      <div class="emoji">🎙️</div>
+      <h4>Voice-First</h4>
+      <p>Tap to speak — auto-detects when you stop talking</p>
+    </div>
+    <div class="feature">
+      <div class="emoji">🗣️</div>
+      <h4>Hinglish NLU</h4>
+      <p>"Ramesh ko 500 udhaar diya" — instantly understood</p>
+    </div>
+    <div class="feature">
+      <div class="emoji">🔊</div>
+      <h4>Spoken Replies</h4>
+      <p>edge-TTS speaks back confirmations and balances</p>
+    </div>
+    <div class="feature">
+      <div class="emoji">✅</div>
+      <h4>Smart Confirm</h4>
+      <p>Confirms large amounts, new customers, first entry</p>
+    </div>
+    <div class="feature">
+      <div class="emoji">📶</div>
+      <h4>Offline Mode</h4>
+      <p>Queues transactions, auto-syncs when back online</p>
+    </div>
+    <div class="feature">
+      <div class="emoji">📲</div>
+      <h4>Installable PWA</h4>
+      <p>Add to home screen on any phone — works standalone</p>
+    </div>
+  </div>
+</div>
+
+<!-- Slide 4: Tech Stack -->
+<div class="slide tech-slide" id="slide-4">
+  <h2>Tech Stack</h2>
+  <div class="tech-grid">
+    <div class="tech-item"><span class="label">GPU</span><span class="value">NVIDIA RTX 5050 (8GB VRAM)</span></div>
+    <div class="tech-item"><span class="label">STT Engine</span><span class="value">faster-whisper large-v3 (CUDA)</span></div>
+    <div class="tech-item"><span class="label">TTS Engine</span><span class="value">edge-tts (free, multilingual)</span></div>
+    <div class="tech-item"><span class="label">NLU</span><span class="value">Rule-based Hinglish parser</span></div>
+    <div class="tech-item"><span class="label">Backend</span><span class="value">FastAPI (Python 3.12)</span></div>
+    <div class="tech-item"><span class="label">Database</span><span class="value">SQLite (zero config)</span></div>
+    <div class="tech-item"><span class="label">Frontend</span><span class="value">React + Vite PWA</span></div>
+    <div class="tech-item"><span class="label">Offline</span><span class="value">IndexedDB + Service Worker</span></div>
+  </div>
+</div>
+
+<!-- Slide 5: Closing -->
+<div class="slide closing-slide" id="slide-5">
+  <h2>L3 <span>Voice Ledger</span></h2>
+  <div class="tagline">Zero API keys · Local GPU · Works offline · Built for real shopkeepers</div>
+  <div class="cta">
+    <span class="cta-item">🎙️ Speak in any language</span>
+    <span class="cta-item">🧠 Understands Hinglish</span>
+    <span class="cta-item">📲 Install on any phone</span>
+  </div>
+</div>
+
+<!-- Navigation -->
+<div class="slide-counter"><span id="current">1</span> / <span id="total">5</span></div>
+<div class="nav">
+  <button onclick="navigate(-1)">← Prev</button>
+  <button onclick="navigate(1)">Next →</button>
+</div>
+
+<script>
+  let current = 1;
+  const total = 5;
+  document.getElementById('total').textContent = total;
+
+  function navigate(dir) {
+    const next = current + dir;
+    if (next < 1 || next > total) return;
+    document.getElementById('slide-' + current).classList.remove('active');
+    current = next;
+    document.getElementById('slide-' + current).classList.add('active');
+    document.getElementById('current').textContent = current;
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); navigate(1); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); navigate(-1); }
+  });
+</script>
+</body>
+</html>
+
