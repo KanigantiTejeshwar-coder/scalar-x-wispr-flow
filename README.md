@@ -75,7 +75,7 @@ pip install -r requirements.txt
 uvicorn main:app --port 8001
 ```
 
-Then set `VITE_L1_URL=http://localhost:8001` in `.env`.
+Then leave `VITE_L1_URL` blank (to use Vite's `/api/l1` proxy) or set `VITE_L1_URL=http://localhost:8001` in `.env`.
 
 ### 5. Running L2 Locally (Optional)
 
@@ -85,11 +85,9 @@ pip install -r requirements.txt
 uvicorn main:app --port 8002
 ```
 
-Then set `VITE_L2_URL=http://localhost:8002` in `.env`.
+Then leave `VITE_L2_URL` blank (to use Vite's `/api/l2` proxy) or set `VITE_L2_URL=http://localhost:8002` in `.env`.
 
-For LLM power, optionally:
-- Install [Ollama](https://ollama.com) and run `ollama pull llama3.2:1b`
-- Or set `OPENAI_API_KEY=sk-...` in `.env`
+L2 runs in **Lite mode** out of the box (rule-based Hinglish/English khata NLU + SQLite ledger with zero API keys). To enable **Pro mode** LLM extraction, set `L2_MODE=pro` and `LLM_API_KEY` (or `OPENAI_API_KEY`) in `.env`.
 
 ## Features
 
@@ -128,18 +126,22 @@ For LLM power, optionally:
 - Works in standalone mode
 - Service worker caches all assets
 
-## Running E2E Tests
+## Running Tests
+
+### L2 Brain Unit Tests & Accuracy Benchmark
 
 ```bash
-cd tests
+cd L2
+python -m unittest discover -s tests -v
+python scripts/benchmark_accuracy.py
+```
+
+### L3 Frontend Build & Unit Tests
+
+```bash
 npm install
-npx playwright install chromium
-
-# Run tests (L3 must be running on :3000)
 npm test
-
-# Or headed mode to watch
-npm run test:headed
+npm run build
 ```
 
 ## Docker Profiles
@@ -156,15 +158,17 @@ docker compose --profile pro up      # full stack
 
 ## Project Structure
 
-```
-├── L1/          STT service (FastAPI + faster-whisper)
-├── L2/          LLM service (FastAPI + Ollama/OpenAI)
-├── L3/          PWA frontend (Vite + React)
-├── tests/       E2E tests (Playwright)
+```text
+├── L1/                STT service (FastAPI + faster-whisper)
+├── L2/                Voice Khata Brain service (FastAPI + NLU + SQLite)
+├── src/               L3 PWA frontend (Vite + React)
+├── public/            PWA icons, manifest, service worker
 ├── docker-compose.yml
+├── Dockerfile         L3 nginx container build
+├── nginx.conf         L3 reverse proxy (/api/l1, /api/l2)
 ├── .env.example
-├── start.sh     (Linux/macOS)
-└── start.ps1    (Windows)
+├── start.sh           (Linux/macOS)
+└── start.ps1          (Windows)
 ```
 
 ## Verification: Fresh Clone with No Keys

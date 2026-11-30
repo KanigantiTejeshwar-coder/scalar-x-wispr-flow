@@ -1,0 +1,10 @@
+.git
+.env
+L1
+L2
+node_modules
+node_modules.7z
+dist
+*.db
+*.pyc
+__pycache__

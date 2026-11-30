@@ -6,7 +6,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from app.brain.brain import SessionRequest, converse, health, ledger, summary
+from app.brain.brain import ProcessRequest, SessionRequest, converse, health, ledger, process_compat, summary
 from app.brain.ledger import (
     get_customer_balance,
     get_daily_totals,
@@ -114,9 +114,22 @@ class TestBrainAPIAndDialogue(unittest.TestCase):
 
     def test_routes_registered_and_schema_validation(self):
         paths = {route.path for route in app.routes}
-        self.assertTrue({"/health", "/converse", "/ledger", "/summary"}.issubset(paths))
+        self.assertTrue({"/health", "/converse", "/ledger", "/summary", "/process"}.issubset(paths))
         with self.assertRaises(ValidationError):
             SessionRequest(session_id="s0", text="hi", language="en", confidence=1.5)
+
+    def test_process_compat_and_pending_metadata(self):
+        seed_customer(self.db_path, "Ramesh Verma")
+        seed_customer(self.db_path, "Ramesh Gupta")
+
+        d1 = self._post_converse("s-compat", "Add 200 credit for Ramesh", "en", 0.95)
+        self.assertTrue(d1["needs_confirmation"])
+        self.assertEqual(d1["pending_reason"], "ambiguous_customer")
+        self.assertEqual(set(d1["candidates"]), {"Ramesh Verma", "Ramesh Gupta"})
+
+        p1 = process_compat(ProcessRequest(session_id="s-compat2", text="Add 150 credit for Amit", language="en")).model_dump()
+        self.assertTrue(p1["action"]["requiresConfirmation"])
+        self.assertIn("Amit", p1["reply"])
 
     def test_health_no_keys_required(self):
         data = health()

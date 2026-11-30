@@ -12,54 +12,82 @@ import { useSTT } from './hooks/useSTT';
 import { useLLM } from './hooks/useLLM';
 import { useTTS } from './hooks/useTTS';
 import { useOfflineQueue } from './hooks/useOfflineQueue';
-import { CONFIG, checkKey } from './lib/config';
+import { CONFIG } from './lib/config';
 
-const PHASE = { IDLE: 'idle', LISTENING: 'listening', TRANSCRIBING: 'transcribing', THINKING: 'thinking', CONFIRMING: 'confirming', SPEAKING: 'speaking' };
+const PHASE = {
+  IDLE: 'idle',
+  LISTENING: 'listening',
+  TRANSCRIBING: 'transcribing',
+  THINKING: 'thinking',
+  CONFIRMING: 'confirming',
+  SPEAKING: 'speaking',
+};
 
 export default function App() {
   const [phase, setPhase] = useState(PHASE.IDLE);
+  const [language, setLanguage] = useState(CONFIG.DEFAULT_LANG);
   const [finalTranscript, setFinalTranscript] = useState('');
   const [interimTranscript, setInterimTranscript] = useState('');
   const [reply, setReply] = useState('');
   const [ledger, setLedger] = useState([]);
+  const [balances, setBalances] = useState([]);
   const [lowBandwidth, setLowBandwidth] = useState(CONFIG.LOW_BW_DEFAULT);
   const [confirmData, setConfirmData] = useState(null);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const browserSTTStopRef = useRef(null);
+  const latestTranscriptRef = useRef('');
+  const fetchLedgerRef = useRef(null);
 
-  const addToLedger = useCallback((entry) => {
-    if (entry) setLedger(prev => [...prev, entry]);
-  }, []);
+  const { speak } = useTTS();
 
-  const { speak, cancel } = useTTS();
-
-  const { process: processLLM, loading: llmLoading } = useLLM({
+  const { process: processLLM, fetchLedger } = useLLM({
     onReply: useCallback(async (data) => {
       setReply(data.reply);
-      addToLedger(data.ledger_entry);
-      // Check if confirmation needed
-      if (data.action?.requiresConfirmation) {
+
+      if (data.ledgerSnapshot) {
+        setLedger(data.ledgerSnapshot);
+        const latest = await fetchLedgerRef.current?.();
+        if (latest?.balances) setBalances(latest.balances);
+      } else if (data.ledgerEntry) {
+        setLedger((prev) => [data.ledgerEntry, ...prev]);
+      }
+
+      if (data.needsConfirmation) {
         setPhase(PHASE.CONFIRMING);
         setConfirmData(data);
-        if (!lowBandwidth) await speak(`Confirm: ${data.action.description}?`);
+        if (!lowBandwidth) await speak(data.reply, data.language || language);
       } else {
+        setConfirmData(null);
         setPhase(PHASE.SPEAKING);
-        if (!lowBandwidth) await speak(data.reply);
+        if (!lowBandwidth) await speak(data.reply, data.language || language);
         setPhase(PHASE.IDLE);
       }
-    }, [speak, lowBandwidth, addToLedger]),
+    }, [speak, lowBandwidth, language]),
   });
 
-  const { transcript, setTranscript, loading: sttLoading, error: sttError, usingFallback, transcribeAudio, startBrowserSTT } = useSTT({
-    onTranscript: useCallback(async (text) => {
+  fetchLedgerRef.current = fetchLedger;
+
+  useEffect(() => {
+    let active = true;
+    fetchLedger().then((data) => {
+      if (!active || !data) return;
+      if (Array.isArray(data.entries)) setLedger(data.entries);
+      if (Array.isArray(data.balances)) setBalances(data.balances);
+    });
+    return () => { active = false; };
+  }, [fetchLedger]);
+
+  const { loading: sttLoading, error: sttError, usingFallback, transcribeAudio, startBrowserSTT } = useSTT({
+    onTranscript: useCallback(async (text, confidence) => {
       setFinalTranscript(text);
       setPhase(PHASE.THINKING);
-      await processLLM(text, ledger.slice(-5));
-    }, [processLLM, ledger]),
+      await processLLM(text, { language, confidence });
+    }, [processLLM, language]),
     lowBandwidth,
+    language,
   });
 
-  const { startCapture, stopCapture, isRecording } = useAudioCapture();
+  const { startCapture, stopCapture } = useAudioCapture();
   const stopVADRef = useRef(null);
 
   const handleSpeechEnd = useCallback(async () => {
@@ -68,16 +96,15 @@ export default function App() {
     browserSTTStopRef.current?.();
     setPhase(PHASE.TRANSCRIBING);
     const wavBlob = await stopCapture();
-    const fallbackText = (finalTranscript || interimTranscript).trim();
+    const fallbackText = latestTranscriptRef.current.trim();
     if (wavBlob && !lowBandwidth) {
       const text = await transcribeAudio(wavBlob);
       if (!text) {
-        // L1 failed — fall back to browser SpeechRecognition result if available
         if (fallbackText) {
           setFinalTranscript(fallbackText);
           setInterimTranscript('');
           setPhase(PHASE.THINKING);
-          await processLLM(fallbackText, ledger.slice(-5));
+          await processLLM(fallbackText, { language, confidence: 0.9 });
         } else {
           setPhase(PHASE.IDLE);
         }
@@ -86,11 +113,11 @@ export default function App() {
       setFinalTranscript(fallbackText);
       setInterimTranscript('');
       setPhase(PHASE.THINKING);
-      await processLLM(fallbackText, ledger.slice(-5));
+      await processLLM(fallbackText, { language, confidence: 0.9 });
     } else {
       setPhase(PHASE.IDLE);
     }
-  }, [phase, stopCapture, transcribeAudio, lowBandwidth, finalTranscript, interimTranscript, processLLM, ledger]);
+  }, [phase, stopCapture, transcribeAudio, lowBandwidth, processLLM, language]);
 
   const { start: startVAD, stop: stopVAD } = useVAD({
     onSpeechStart: useCallback(() => {}, []),
@@ -99,27 +126,37 @@ export default function App() {
   stopVADRef.current = stopVAD;
 
   const toggleMic = useCallback(async () => {
-    if (phase !== PHASE.IDLE) {
-      // Force stop
+    if (phase === PHASE.LISTENING) {
+      await handleSpeechEnd();
+      return;
+    }
+    if (phase !== PHASE.IDLE && phase !== PHASE.CONFIRMING) {
       stopVAD();
       await stopCapture();
       browserSTTStopRef.current?.();
       setPhase(PHASE.IDLE);
       return;
     }
+
+    latestTranscriptRef.current = '';
     setFinalTranscript('');
     setInterimTranscript('');
-    setReply('');
+    if (phase === PHASE.IDLE) setReply('');
+
     try {
       setPhase(PHASE.LISTENING);
       if (lowBandwidth) {
-        // Use browser STT only
         const stop = startBrowserSTT((text, isFinal) => {
+          latestTranscriptRef.current = text;
           if (isFinal) {
             setFinalTranscript(text);
             setInterimTranscript('');
-            setPhase(PHASE.THINKING);
-            processLLM(text, ledger.slice(-5));
+            if (text.trim()) {
+              setPhase(PHASE.THINKING);
+              processLLM(text, { language, confidence: 0.9 });
+            } else {
+              setPhase(PHASE.IDLE);
+            }
           } else {
             setInterimTranscript(text);
           }
@@ -128,8 +165,8 @@ export default function App() {
       } else {
         const stream = await startCapture();
         startVAD(stream);
-        // Also run browser STT in parallel as fallback source
         const stop = startBrowserSTT((text, isFinal) => {
+          if (text) latestTranscriptRef.current = text;
           if (isFinal) setFinalTranscript(text);
           else setInterimTranscript(text);
         });
@@ -139,32 +176,49 @@ export default function App() {
       console.error(err);
       setPhase(PHASE.IDLE);
     }
-  }, [phase, lowBandwidth, startCapture, startVAD, stopCapture, stopVAD, startBrowserSTT, processLLM, ledger]);
+  }, [phase, handleSpeechEnd, lowBandwidth, startCapture, startVAD, stopCapture, stopVAD, startBrowserSTT, processLLM, language]);
 
   const handleTyped = useCallback(async (text) => {
     setFinalTranscript(text);
+    setInterimTranscript('');
     setPhase(PHASE.THINKING);
-    await processLLM(text, ledger.slice(-5));
-  }, [processLLM, ledger]);
+    await processLLM(text, { language, confidence: 1.0 });
+  }, [processLLM, language]);
 
-  const handleConfirm = useCallback(async (yes) => {
-    setPhase(PHASE.IDLE);
-    setConfirmData(null);
-    if (yes) {
-      const msg = 'Confirmed! Done.';
+  const handleConfirm = useCallback(async (choice) => {
+    const isOfflineMode = confirmData?.mode === 'offline';
+    if (isOfflineMode) {
+      setPhase(PHASE.IDLE);
+      setConfirmData(null);
+      const msg = choice ? 'Confirmed! Saved locally.' : 'Cancelled.';
       setReply(msg);
-      if (!lowBandwidth) await speak(msg);
-    } else {
-      const msg = 'Cancelled.';
-      setReply(msg);
-      if (!lowBandwidth) await speak(msg);
+      if (!lowBandwidth) await speak(msg, language);
+      return;
     }
-  }, [speak, lowBandwidth]);
+
+    let responseText;
+    if (choice === true) {
+      responseText = language === 'hi' ? 'haan' : 'yes';
+    } else if (choice === false) {
+      responseText = language === 'hi' ? 'nahi' : 'no';
+    } else {
+      responseText = String(choice);
+    }
+
+    setConfirmData(null);
+    setPhase(PHASE.THINKING);
+    await processLLM(responseText, { language, confidence: 1.0 });
+  }, [confirmData, lowBandwidth, speak, language, processLLM]);
 
   const { queueLength, syncing } = useOfflineQueue({
-    onSync: async (item) => {
-      if (item.type === 'process') await processLLM(item.text, []);
-    }
+    onSync: useCallback(async (item) => {
+      if (item.type === 'converse' || item.type === 'process') {
+        await processLLM(item.text, {
+          language: item.language || language,
+          confidence: item.confidence ?? 1.0,
+        });
+      }
+    }, [processLLM, language]),
   });
 
   useEffect(() => {
@@ -175,17 +229,15 @@ export default function App() {
     return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
   }, []);
 
-  const keyFeatures = [
-    { name: 'VITE_L1_URL', missing: !checkKey('VITE_L1_URL'), hint: 'Key not set — using browser SpeechRecognition fallback' },
-    { name: 'VITE_L2_URL', missing: !checkKey('VITE_L2_URL'), hint: 'Key not set — using local proxy / offline echo mode' },
-  ];
+  // Proxy defaults (/api/l1, /api/l2) work out of the box without env keys
+  const keyFeatures = [];
 
   const phaseLabel = {
     [PHASE.IDLE]: 'Tap to speak',
     [PHASE.LISTENING]: '🎙️ Listening…',
     [PHASE.TRANSCRIBING]: '✍️ Transcribing…',
     [PHASE.THINKING]: '🧠 Thinking…',
-    [PHASE.CONFIRMING]: '❓ Confirm?',
+    [PHASE.CONFIRMING]: '❓ Confirm / Reply',
     [PHASE.SPEAKING]: '🔊 Speaking…',
   }[phase];
 
@@ -203,13 +255,24 @@ export default function App() {
           <span style={{ fontSize: 13, color: '#666', marginLeft: 8 }}>Voice Ledger</span>
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <button
+            onClick={() => setLanguage((prev) => (prev === 'en' ? 'hi' : 'en'))}
+            aria-label="Toggle language"
+            style={{
+              fontSize: 11, fontWeight: 600, background: 'rgba(68,102,255,0.2)',
+              color: '#88aaff', border: '1px solid rgba(68,102,255,0.3)',
+              padding: '3px 8px', borderRadius: 6, cursor: 'pointer',
+            }}
+          >
+            {language === 'hi' ? 'HI / Hinglish' : 'EN'}
+          </button>
           {!isOnline && <span style={{ fontSize: 11, background: 'rgba(255,68,102,0.2)', color: '#ff4466', padding: '3px 8px', borderRadius: 6 }}>Offline</span>}
           {queueLength > 0 && <span style={{ fontSize: 11, background: 'rgba(255,160,0,0.2)', color: '#ffaa00', padding: '3px 8px', borderRadius: 6 }}>{syncing ? 'Syncing…' : `${queueLength} queued`}</span>}
         </div>
       </div>
 
       <KeyBanner features={keyFeatures} />
-      <BandwidthBanner lowBandwidth={lowBandwidth} onToggle={() => setLowBandwidth(p => !p)} />
+      <BandwidthBanner lowBandwidth={lowBandwidth} onToggle={() => setLowBandwidth((p) => !p)} />
 
       {/* Mic + status */}
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', width: '100%', gap: 24, paddingTop: 20 }}>
@@ -240,20 +303,26 @@ export default function App() {
 
           <ConfirmUI
             visible={phase === PHASE.CONFIRMING}
-            question={confirmData ? `Confirm: "${confirmData.action?.description || reply}"?` : ''}
+            question={confirmData ? confirmData.reply : ''}
+            pendingReason={confirmData?.pendingReason}
+            candidates={confirmData?.candidates || []}
             onYes={() => handleConfirm(true)}
             onNo={() => handleConfirm(false)}
+            onSelect={(candidate) => handleConfirm(candidate)}
           />
 
           {sttError && (
             <div style={{ color: '#ff9966', fontSize: 12, marginBottom: 8 }}>⚠️ {sttError}</div>
           )}
 
-          <TypedFallback onSubmit={handleTyped} disabled={phase !== PHASE.IDLE} />
+          <TypedFallback
+            onSubmit={handleTyped}
+            disabled={phase !== PHASE.IDLE && phase !== PHASE.CONFIRMING}
+          />
         </div>
       </div>
 
-      <Ledger entries={ledger} />
+      <Ledger entries={ledger} balances={balances} />
 
       <style>{`
         * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }

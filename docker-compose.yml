@@ -22,30 +22,41 @@ services:
     volumes:
       - whisper-models:/root/.cache/huggingface
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 60s
     profiles: ["pro"]
 
-  # ── L2: LLM / Command Processor ──────────────────────────────────────
+  # ── L2: LLM / Khata Brain Processor ──────────────────────────────────
   l2:
     <<: *common
     build:
-      context: ./L2
+      context: ./L2/app
       dockerfile: Dockerfile
     image: l3-l2-llm:latest
     container_name: l3-l2
     ports:
       - "${L2_PORT:-8002}:8002"
     environment:
+      - PORT=8002
+      - DB_PATH=/data/ledger.db
+      - MOCK_MODE=${MOCK_MODE:-0}
+      - L2_MODE=${L2_MODE:-lite}
+      - LLM_API_KEY=${LLM_API_KEY:-${OPENAI_API_KEY:-}}
+      - LLM_BASE_URL=${LLM_BASE_URL:-}
+      - LLM_MODEL=${LLM_MODEL:-Qwen/Qwen2.5-7B-Instruct}
+      - LARGE_AMOUNT_THRESHOLD=${LARGE_AMOUNT_THRESHOLD:-2000}
+      - LOW_CONFIDENCE_THRESHOLD=${LOW_CONFIDENCE_THRESHOLD:-0.7}
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
       - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+    volumes:
+      - l2-data:/data
     extra_hosts:
       - "host.docker.internal:host-gateway"
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8002/health"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8002/health')"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -56,7 +67,7 @@ services:
   l3:
     <<: *common
     build:
-      context: ./L3
+      context: .
       dockerfile: Dockerfile
     image: l3-pwa:latest
     container_name: l3-pwa
@@ -65,6 +76,8 @@ services:
     environment:
       - VITE_L1_URL=${VITE_L1_URL:-}
       - VITE_L2_URL=${VITE_L2_URL:-}
+      - VITE_LOW_BANDWIDTH=${VITE_LOW_BANDWIDTH:-false}
+      - VITE_DEFAULT_LANG=${VITE_DEFAULT_LANG:-en}
     depends_on:
       l1:
         condition: service_healthy
@@ -81,4 +94,6 @@ services:
 
 volumes:
   whisper-models:
+    driver: local
+  l2-data:
     driver: local
