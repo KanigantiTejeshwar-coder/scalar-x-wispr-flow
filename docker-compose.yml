@@ -1,0 +1,84 @@
+# L3 Voice Ledger - Docker Compose
+# Default profile: lite (L3 only, with mock stubs)
+# Pro profile: full stack with L1 (STT) + L2 (LLM) + L3
+
+version: '3.9'
+
+x-common: &common
+  restart: unless-stopped
+  env_file: .env
+
+services:
+  # ── L1: Speech-to-Text (Whisper) ─────────────────────────────────────
+  l1:
+    <<: *common
+    build:
+      context: ./L1
+      dockerfile: Dockerfile
+    image: l3-l1-stt:latest
+    container_name: l3-l1
+    ports:
+      - "${L1_PORT:-8001}:8001"
+    volumes:
+      - whisper-models:/root/.cache/huggingface
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    profiles: ["pro"]
+
+  # ── L2: LLM / Command Processor ──────────────────────────────────────
+  l2:
+    <<: *common
+    build:
+      context: ./L2
+      dockerfile: Dockerfile
+    image: l3-l2-llm:latest
+    container_name: l3-l2
+    ports:
+      - "${L2_PORT:-8002}:8002"
+    environment:
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8002/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    profiles: ["pro"]
+
+  # ── L3: PWA Frontend ─────────────────────────────────────────────────
+  l3:
+    <<: *common
+    build:
+      context: ./L3
+      dockerfile: Dockerfile
+    image: l3-pwa:latest
+    container_name: l3-pwa
+    ports:
+      - "${L3_PORT:-3000}:80"
+    environment:
+      - VITE_L1_URL=${VITE_L1_URL:-}
+      - VITE_L2_URL=${VITE_L2_URL:-}
+    depends_on:
+      l1:
+        condition: service_healthy
+        required: false
+      l2:
+        condition: service_healthy
+        required: false
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:80"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    profiles: ["lite", "pro"]
+
+volumes:
+  whisper-models:
+    driver: local
